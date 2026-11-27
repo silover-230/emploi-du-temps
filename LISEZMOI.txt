@@ -1,0 +1,12 @@
+MISE EN LIGNE DE TON EMPLOI DU TEMPS (GitHub Pages)
+
+1. Sur GitHub, clique sur le + en haut à droite, puis New repository.
+2. Nom : emploi-du-temps. Choisis Public (sinon GitHub Pages ne sera pas disponible). Create repository.
+3. Crée un premier fichier : clique sur le lien « creating a new file », nomme-le README.md, écris un mot, puis Commit new file.
+4. Ouvre github.com/silover-230/emploi-du-temps/upload/main
+5. Dézippe le fichier, sélectionne tous les fichiers et dossiers, glisse-les dans la page, puis Commit changes.
+6. Settings > Pages > Source : Deploy from a branch, branche main, dossier / (root), Save.
+7. L'adresse sera https://silover-230.github.io/emploi-du-temps/
+8. Sur iPhone : ouvre l'adresse dans Safari, Partager, puis Sur l'écran d'accueil.
+
+Important : cette version ne partage pas les modifications faites dans l'artifact Claude. Ton emploi du temps repartira de la version de départ. Refais tes modifications dans la version du site, ou utilise Exporter / Importer sur le site pour les sauvegarder.
