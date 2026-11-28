@@ -318,15 +318,15 @@
     <div class="row2">
       <div class="field">
         <label for="fstart">Heure de début</label>
-        <input id="fstart" type="time" step="300">
+        <input id="fstart" type="time" step="60">
       </div>
       <div class="field">
         <label for="fend">Heure de fin</label>
-        <input id="fend" type="time" step="300">
+        <input id="fend" type="time" step="60">
       </div>
       <div class="field">
         <label for="fdur">Durée (minutes)</label>
-        <input id="fdur" type="number" min="5" max="720" step="5">
+        <input id="fdur" type="number" min="1" max="720" step="1">
       </div>
     </div>
     <div class="field">
@@ -521,10 +521,8 @@
   // Les créneaux fixes (appel, dodo) gardent toujours leur heure.
   function layout(items) {
     var sorted = items.slice().sort(function (x, y) { return (x.s - y.s) || (Number(y.ins) - Number(x.ins)); });
-    var off = 0;
     return sorted.map(function (it) {
-      var ds = it.fixed ? it.s : it.s + off;
-      if (it.ins) off += it.d;
+      var ds = it.s;
       return { id: it.id, ds: ds, de: ds + it.d, k: it.k, l: it.l, det: it.det, ins: it.ins, d: it.d, fixed: !!it.fixed };
     });
   }
@@ -768,6 +766,15 @@
 
   function closeModal() { overlay.classList.remove('open'); modal = null; }
 
+  // Imprévu : les créneaux non fixes qui commencent à partir de « depuis » sont décalés de « delta » minutes.
+  // Les créneaux fixes (appel, dodo) ne bougent pas.
+  function decaler(liste, depuis, delta, sauf) {
+    if (!delta) return;
+    liste.forEach(function (x) {
+      if (x !== sauf && !x.fixed && x.s >= depuis) x.s += delta;
+    });
+  }
+
   function saveModal() {
     var err = document.getElementById('ferr');
     err.hidden = true;
@@ -785,12 +792,15 @@
     var parts = fstart.value.split(':');
     if (parts.length < 2) return;
     var s = Number(parts[0]) * 60 + Number(parts[1]);
-    var d = Math.max(5, Math.min(720, Math.round(Number(fdur.value) || 60)));
+    var d = Math.max(1, Math.min(720, Math.round(Number(fdur.value) || 60)));
     if (modal.mode === 'add' && !selDays.length) return;
     var newDay = selDays.length ? selDays[0] : modal.day;
     if (modal.mode === 'add') {
       selDays.forEach(function (dd) {
-        listeDe(dd).push({ id: newId(), s: s, d: d, k: modal.kind, l: name, det: fnote.value.trim(), ins: !fdef.checked, wk: fdef.checked ? undefined : weekKey() });
+        var nouveau = { id: newId(), s: s, d: d, k: modal.kind, l: name, det: fnote.value.trim(), ins: !fdef.checked, wk: fdef.checked ? undefined : weekKey() };
+        var liste = listeDe(dd);
+        decaler(liste, s, d, null);
+        liste.push(nouveau);
       });
     } else {
       var oldDay = modal.day;
@@ -798,10 +808,13 @@
       var idx = list.findIndex(function (x) { return x.id === modal.id; });
       if (idx >= 0) {
         var it = list.splice(idx, 1)[0];
+        var finAvant = it.s + it.d;
         it.s = s; it.d = d; it.k = modal.kind; it.l = name; it.det = fnote.value.trim();
         it.ins = !fdef.checked;
         if (it.ins) it.wk = it.wk || weekKey(); else delete it.wk;
-        listeDe(newDay).push(it);
+        var cible = listeDe(newDay);
+        decaler(cible, finAvant, (s + d) - finAvant, null);
+        cible.push(it);
       }
     }
     save();
