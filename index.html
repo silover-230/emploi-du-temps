@@ -82,6 +82,13 @@
   .dchip.sel { background: #640d14; border-color: #640d14; color: #f3e6bd; }
   /* Bandeau des jours : on voit tout d'un coup, avec le jour d'aujourd'hui en évidence */
   .mini { background: #000; color: #f3e6bd; border: 0; border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .menu-wrap { position: relative; }
+  .dots { background: none; border: 0; color: #f3e6bd; font-size: 26px; line-height: 1; padding: 2px 8px; cursor: pointer; font-family: inherit; }
+  .menu-panel { position: absolute; right: 0; top: 42px; min-width: 190px; padding: 10px; border-radius: 14px; background: #fdf8ee; box-shadow: 0 6px 16px rgba(0,0,0,.25); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 50; }
+  .menu-panel[hidden] { display: none; }
+  .menu-panel:not([hidden]) { animation: popIn .25s var(--ease-out) both; }
+  @keyframes popIn { from { opacity: 0; transform: scale(.92) translateY(-6px); } to { opacity: 1; transform: none; } }
+  .statut { font-size: 13px; color: #640d14; }
   /* Fluidité : apparition douce des jours, retour visuel au toucher */
   :root { --ease-out: cubic-bezier(.22,.61,.36,1); }
   @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -232,15 +239,16 @@
   }
 
   function boutonDeconnexion() {
-    const b = document.createElement("button");
-    b.textContent = "Se déconnecter";
-    b.style.cssText = "position:fixed;right:10px;bottom:10px;z-index:9999;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #999;background:#fff;color:#333";
-    b.addEventListener("click", async () => { await client.auth.signOut(); location.reload(); });
-    document.body.appendChild(b);
+    // Le statut et « Se déconnecter » vont dans le menu ⋯ (en haut à droite)
+    const panneau = document.getElementById("menu-panel");
     statut = document.createElement("span");
-    statut.style.cssText = "position:fixed;left:10px;bottom:10px;z-index:9999;font-size:12px;color:#555;background:#fff;padding:4px 8px;border-radius:6px";
+    statut.className = "statut";
     statut.textContent = "Synchronisation…";
-    document.body.appendChild(statut);
+    const deco = document.createElement("button");
+    deco.className = "mini";
+    deco.textContent = "Se déconnecter";
+    deco.addEventListener("click", async () => { await client.auth.signOut(); location.reload(); });
+    panneau.append(statut, deco);
   }
 
   async function demarrer() {
@@ -285,9 +293,12 @@
 
   <div class="toolbar">
     <div class="tabs" id="tabs"></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-      <button class="mini" id="chkweek">Tout cocher</button>
-      <button class="mini" id="reset">Réinitialiser</button>
+    <div class="menu-wrap" id="menu-wrap">
+      <button class="dots" id="dots" aria-label="Menu">⋯</button>
+      <div class="menu-panel" id="menu-panel" hidden>
+        <button class="mini" id="chkweek">Tout cocher</button>
+        <button class="mini" id="reset">Réinitialiser</button>
+      </div>
     </div>
   </div>
 
@@ -792,6 +803,15 @@
     if (!b) return;
     jourChoisi = Number(b.getAttribute('data-jour'));
     render();
+  });
+
+  document.getElementById('dots').addEventListener('click', function (e) {
+    e.stopPropagation();
+    var p = document.getElementById('menu-panel');
+    p.hidden = !p.hidden;
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#menu-wrap')) document.getElementById('menu-panel').hidden = true;
   });
 
   tabsEl.addEventListener('click', function (e) {
