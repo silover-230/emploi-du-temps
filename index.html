@@ -354,6 +354,7 @@
   var WEEKS = [
     ['paire', 'Semaine paire'],
     ['impaire', 'Semaine impaire'],
+    ['vide', 'Jour vide'],
     ['manque', 'Jour de cours manqué'],
     ['vac', 'Jour de vacances']
   ];
@@ -432,7 +433,7 @@
     return seedWeek(days);
   }
   function seed() {
-    return { week: 'paire', weeks: { paire: seedWeek(PAIRE), impaire: seedWeek(IMPAIRE), manque: seedDays(MANQUE), vac: seedDays(VAC) } };
+    return { week: 'paire', weeks: { paire: seedWeek(PAIRE), impaire: seedWeek(IMPAIRE), vide: seedDays([]), manque: seedDays(MANQUE), vac: seedDays(VAC) } };
   }
   function load() {
     try {
@@ -538,6 +539,7 @@
     var changed = false;
     if (!state.weeks.manque) { state.weeks.manque = seedDays(MANQUE); changed = true; }
     if (!state.weeks.vac) { state.weeks.vac = seedDays(VAC); changed = true; }
+    if (!state.weeks.vide) { state.weeks.vide = seedDays([]); changed = true; }
     ['paire', 'impaire'].forEach(function (w) {
       for (var di = 0; di < 7; di++) {
         var day = state.weeks[w][di];
