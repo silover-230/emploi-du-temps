@@ -298,6 +298,7 @@
       <div class="menu-panel" id="menu-panel" hidden>
         <button class="mini" id="chkweek">Tout cocher</button>
         <button class="mini" id="reset">Réinitialiser</button>
+        <button class="mini" id="recharger">Recharger la page</button>
       </div>
     </div>
   </div>
@@ -822,6 +823,8 @@
     jourChoisi = Number(b.getAttribute('data-jour'));
     render();
   });
+
+  document.getElementById('recharger').addEventListener('click', function () { location.reload(); });
 
   document.getElementById('dots').addEventListener('click', function (e) {
     e.stopPropagation();
