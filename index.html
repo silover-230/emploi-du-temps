@@ -82,6 +82,25 @@
   .dchip.sel { background: #640d14; border-color: #640d14; color: #f3e6bd; }
   /* Bandeau des jours : on voit tout d'un coup, avec le jour d'aujourd'hui en évidence */
   .mini { background: #000; color: #f3e6bd; border: 0; border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  /* Fluidité : apparition douce des jours, retour visuel au toucher */
+  :root { --ease-out: cubic-bezier(.22,.61,.36,1); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .day { animation: fadeUp .45s var(--ease-out) both; }
+  .day:nth-child(2) { animation-delay: 40ms; }
+  .day:nth-child(3) { animation-delay: 80ms; }
+  .day:nth-child(4) { animation-delay: 120ms; }
+  .day:nth-child(5) { animation-delay: 160ms; }
+  .day:nth-child(6) { animation-delay: 200ms; }
+  .day:nth-child(7) { animation-delay: 240ms; }
+  .day:nth-child(8) { animation-delay: 280ms; }
+  .p, .jour-btn, .tab, .add, .ghost, .mini, .ck {
+    transition: transform .18s var(--ease-out), background-color .3s ease, color .3s ease, box-shadow .3s ease;
+  }
+  .p:active, .jour-btn:active, .tab:active, .add:active, .ghost:active, .mini:active, .ck:active { transform: scale(.97); }
+  .jour-btn { transition: transform .18s var(--ease-out), background-color .3s ease, border-color .3s ease, color .3s ease; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
   .semaine-jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
   .jour-btn { border: 2px solid #f3e6bd; background: none; color: #f3e6bd; border-radius: 16px; padding: 8px 2px; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
   .jour-btn .nom { font-size: 12px; font-weight: 700; }
