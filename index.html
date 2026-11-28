@@ -597,12 +597,30 @@
     base.forEach(function (it, i) { it.id = 'manque-' + di + '-' + i; });
     return base;
   }
+  // Ajouts faits sur une journée manquée : enregistrés à part, modifiables comme les autres créneaux
+  function listeDe(di) {
+    var k = weekKey() + '|' + di;
+    if (state.manques && state.manques[k]) {
+      state.manqueAjouts = state.manqueAjouts || {};
+      state.manqueAjouts[k] = state.manqueAjouts[k] || [];
+      return state.manqueAjouts[k];
+    }
+    return state.weeks[state.week][di];
+  }
+  // Tout ce qui s'affiche pour un jour : routines de cours manqué + ajouts, ou planning normal
+  function jourComplet(di) {
+    var k = weekKey() + '|' + di;
+    if (state.manques && state.manques[k]) return manqueItems(di).concat((state.manqueAjouts || {})[k] || []);
+    return state.weeks[state.week][di];
+  }
 
   function render() {
     ensureDefaults();
     pruneWeek();
     state.manques = state.manques || {};
     Object.keys(state.manques).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.manques[k]; });
+    state.manqueAjouts = state.manqueAjouts || {};
+    Object.keys(state.manqueAjouts).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.manqueAjouts[k]; });
     tabsEl.innerHTML = WEEKS.map(function (w) {
       return '<button class="tab' + (state.week === w[0] ? ' sel' : '') + '" data-week="' + w[0] + '">' + w[1] + '</button>';
     }).join('');
@@ -623,13 +641,13 @@
     document.getElementById('chkweek').textContent = allDone(everything) ? 'Tout décocher' : 'Tout cocher';
     gridEl.innerHTML = NAMES.map(function (name, di) {
       var manque = !!state.manques[weekKey() + '|' + di];
-      var dayList = manque ? manqueItems(di) : days[di];
+      var dayList = manque ? jourComplet(di) : days[di];
       var items = layout(dayList);
       var inner = items.map(function (it) {
         var time = it.k === 'o' ? fmt(it.ds) : it.k === 'd' ? fmt(it.ds) + ' – ' + fmt(it.de % 1440) : fmt(it.ds) + ' – ' + fmt(it.de);
         var done = isDone(it.id);
         return '<div class="wrapi">' +
-          '<button class="p k-' + it.k + (it.ins ? ' ins' : '') + (done ? ' done' : '') + '" data-id="' + it.id + '" data-day="' + di + '"' + (it.fixed ? ' data-fixed="1"' : '') + ((it.k === 't' || manque) ? ' disabled' : '') + '>' +
+          '<button class="p k-' + it.k + (it.ins ? ' ins' : '') + (done ? ' done' : '') + '" data-id="' + it.id + '" data-day="' + di + '"' + (it.fixed ? ' data-fixed="1"' : '') + ((it.k === 't' || (manque && String(it.id).indexOf('manque-') === 0)) ? ' disabled' : '') + '>' +
           '<span class="h">' + esc(time) + '</span>' +
           '<span class="l">' + esc(it.l) + '</span>' +
           (it.det ? '<span class="d">' + esc(it.det) + '</span>' : '') +
@@ -640,8 +658,8 @@
       var dayItems = dayList;
       return '<div class="day' + (di === jourChoisi ? ' actif' : '') + (manque ? ' manque' : '') + '"><div class="dh"><span class="dt">' + name + '</span>' +
         '<span class="dbtns"><button class="add" data-manque="' + di + '">' + (manque ? 'Jour de cours manqué ✓' : 'Jour de cours manqué') + '</button>' +
-        (manque ? '' : '<button class="add" data-chkday="' + di + '">' + (allDone(dayItems) ? 'Tout décocher' : 'Tout cocher') + '</button>' +
-        '<button class="add" data-add="' + di + '">+ Ajouter</button>') + '</span></div>' +
+        '<button class="add" data-chkday="' + di + '">' + (allDone(dayItems) ? 'Tout décocher' : 'Tout cocher') + '</button>' +
+        '<button class="add" data-add="' + di + '">+ Ajouter</button></span></div>' +
         (inner || '<div class="empty">Rien de prévu</div>') + '</div>';
     }).join('');
   }
@@ -725,7 +743,7 @@
   }
 
   function openEdit(id, day) {
-    var it = state.weeks[state.week][day].find(function (x) { return x.id === id; });
+    var it = listeDe(day).find(function (x) { return x.id === id; });
     if (!it) return;
     modal = { mode: 'edit', id: id, day: day, kind: it.k };
     document.getElementById('mtitle').textContent = 'Modifier le créneau';
@@ -767,18 +785,18 @@
     var newDay = selDays.length ? selDays[0] : modal.day;
     if (modal.mode === 'add') {
       selDays.forEach(function (dd) {
-        state.weeks[state.week][dd].push({ id: newId(), s: s, d: d, k: modal.kind, l: name, det: fnote.value.trim(), ins: !fdef.checked, wk: fdef.checked ? undefined : weekKey() });
+        listeDe(dd).push({ id: newId(), s: s, d: d, k: modal.kind, l: name, det: fnote.value.trim(), ins: !fdef.checked, wk: fdef.checked ? undefined : weekKey() });
       });
     } else {
       var oldDay = modal.day;
-      var list = state.weeks[state.week][oldDay];
+      var list = listeDe(oldDay);
       var idx = list.findIndex(function (x) { return x.id === modal.id; });
       if (idx >= 0) {
         var it = list.splice(idx, 1)[0];
         it.s = s; it.d = d; it.k = modal.kind; it.l = name; it.det = fnote.value.trim();
         it.ins = !fdef.checked;
         if (it.ins) it.wk = it.wk || weekKey(); else delete it.wk;
-        state.weeks[state.week][newDay].push(it);
+        listeDe(newDay).push(it);
       }
     }
     save();
@@ -788,7 +806,7 @@
 
   function deleteModal() {
     if (modal && modal.mode === 'edit') {
-      var list = state.weeks[state.week][modal.day];
+      var list = listeDe(modal.day);
       var idx = list.findIndex(function (x) { return x.id === modal.id; });
       if (idx >= 0) list.splice(idx, 1);
       save();
@@ -841,7 +859,8 @@
     }
     var chkd = e.target.closest('[data-chkday]');
     if (chkd) {
-      var its = state.weeks[state.week][Number(chkd.getAttribute('data-chkday'))];
+      var cdi = Number(chkd.getAttribute('data-chkday'));
+      var its = jourComplet(cdi);
       checkItems(its, !allDone(its));
       return;
     }
@@ -923,7 +942,7 @@
   // Les créneaux entre la place de départ et la cible sont réordonnés. Leurs horaires s'enchaînent
   // à partir du premier de ce bloc, en gardant chaque durée. Les créneaux fixes gardent leur heure.
   function moveItem(d) {
-    var list = state.weeks[state.week][d.di];
+    var list = listeDe(d.di);
     var from = list.findIndex(function (x) { return x.id === d.id; });
     var ti = list.findIndex(function (x) { return x.id === d.target; });
     if (from < 0 || ti < 0 || list[from].fixed) return;
