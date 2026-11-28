@@ -598,6 +598,7 @@
   // Ajouts faits sur une journée manquée : enregistrés à part, modifiables comme les autres créneaux
   function listeDe(di) {
     var k = weekKey() + '|' + di;
+    if (state.jourVides && state.jourVides[k]) return state.jourVides[k];
     if (state.manques && state.manques[k]) {
       state.manqueAjouts = state.manqueAjouts || {};
       state.manqueAjouts[k] = state.manqueAjouts[k] || [];
@@ -608,6 +609,7 @@
   // Tout ce qui s'affiche pour un jour : routines de cours manqué + ajouts, ou planning normal
   function jourComplet(di) {
     var k = weekKey() + '|' + di;
+    if (state.jourVides && state.jourVides[k]) return state.jourVides[k];
     if (state.manques && state.manques[k]) return manqueItems(di).concat((state.manqueAjouts || {})[k] || []);
     return state.weeks[state.week][di];
   }
@@ -619,6 +621,8 @@
     Object.keys(state.manques).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.manques[k]; });
     state.manqueAjouts = state.manqueAjouts || {};
     Object.keys(state.manqueAjouts).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.manqueAjouts[k]; });
+    state.jourVides = state.jourVides || {};
+    Object.keys(state.jourVides).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.jourVides[k]; });
     tabsEl.innerHTML = WEEKS.map(function (w) {
       return '<button class="tab' + (state.week === w[0] ? ' sel' : '') + '" data-week="' + w[0] + '">' + w[1] + '</button>';
     }).join('');
@@ -638,8 +642,10 @@
     days.forEach(function (d) { everything = everything.concat(d); });
     document.getElementById('chkweek').textContent = allDone(everything) ? 'Tout décocher' : 'Tout cocher';
     gridEl.innerHTML = NAMES.map(function (name, di) {
-      var manque = !!state.manques[weekKey() + '|' + di];
-      var dayList = manque ? jourComplet(di) : days[di];
+      var kd = weekKey() + '|' + di;
+      var manque = !!state.manques[kd];
+      var vide = !!state.jourVides[kd];
+      var dayList = (manque || vide) ? jourComplet(di) : days[di];
       var items = layout(dayList);
       var inner = items.map(function (it) {
         var time = it.k === 'o' ? fmt(it.ds) : it.k === 'd' ? fmt(it.ds) + ' – ' + fmt(it.de % 1440) : fmt(it.ds) + ' – ' + fmt(it.de);
@@ -656,6 +662,7 @@
       var dayItems = dayList;
       return '<div class="day' + (di === jourChoisi ? ' actif' : '') + (manque ? ' manque' : '') + '"><div class="dh"><span class="dt">' + name + '</span>' +
         '<span class="dbtns"><button class="add" data-manque="' + di + '">' + (manque ? 'Jour de cours manqué ✓' : 'Jour de cours manqué') + '</button>' +
+        '<button class="add" data-vide="' + di + '">' + (vide ? 'Jour vide ✓' : 'Jour vide') + '</button>' +
         '<button class="add" data-chkday="' + di + '">' + (allDone(dayItems) ? 'Tout décocher' : 'Tout cocher') + '</button>' +
         '<button class="add" data-add="' + di + '">+ Ajouter</button></span></div>' +
         (inner || '<div class="empty">Rien de prévu</div>') + '</div>';
@@ -848,11 +855,24 @@
 
   gridEl.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; return; }
+    var vd = e.target.closest('[data-vide]');
+    if (vd) {
+      var kvd = weekKey() + '|' + Number(vd.getAttribute('data-vide'));
+      state.jourVides = state.jourVides || {};
+      state.manques = state.manques || {};
+      if (state.jourVides[kvd]) { delete state.jourVides[kvd]; }
+      else { state.jourVides[kvd] = []; delete state.manques[kvd]; }
+      save();
+      render();
+      return;
+    }
     var mq = e.target.closest('[data-manque]');
     if (mq) {
       var kmq = weekKey() + '|' + Number(mq.getAttribute('data-manque'));
       state.manques = state.manques || {};
-      if (state.manques[kmq]) delete state.manques[kmq]; else state.manques[kmq] = true;
+      state.jourVides = state.jourVides || {};
+      if (state.manques[kmq]) { delete state.manques[kmq]; }
+      else { state.manques[kmq] = true; delete state.jourVides[kmq]; }
       save();
       render();
       return;
