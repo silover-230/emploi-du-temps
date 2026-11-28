@@ -100,11 +100,6 @@
   .day:nth-child(6) { animation-delay: 200ms; }
   .day:nth-child(7) { animation-delay: 240ms; }
   .day:nth-child(8) { animation-delay: 280ms; }
-  .p, .jour-btn, .tab, .add, .ghost, .mini, .ck {
-    transition: transform .18s var(--ease-out), background-color .3s ease, color .3s ease, box-shadow .3s ease;
-  }
-  .p:active, .jour-btn:active, .tab:active, .add:active, .ghost:active, .mini:active, .ck:active { transform: scale(.97); }
-  .jour-btn { transition: transform .18s var(--ease-out), background-color .3s ease, border-color .3s ease, color .3s ease; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
