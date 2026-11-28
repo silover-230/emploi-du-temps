@@ -596,7 +596,7 @@
   // Ajouts faits sur une journée manquée : enregistrés à part, modifiables comme les autres créneaux
   function listeDe(di) {
     var k = weekKey() + '|' + di;
-    if (state.jourVides && state.jourVides[k]) return state.jourVides[k];
+    if (state.videOn && state.videOn[k] && state.jourVides[k]) return state.jourVides[k];
     if (state.manques && state.manques[k]) {
       state.manqueAjouts = state.manqueAjouts || {};
       state.manqueAjouts[k] = state.manqueAjouts[k] || [];
@@ -607,7 +607,7 @@
   // Tout ce qui s'affiche pour un jour : routines de cours manqué + ajouts, ou planning normal
   function jourComplet(di) {
     var k = weekKey() + '|' + di;
-    if (state.jourVides && state.jourVides[k]) return state.jourVides[k];
+    if (state.videOn && state.videOn[k] && state.jourVides[k]) return state.jourVides[k];
     if (state.manques && state.manques[k]) return manqueItems(di).concat((state.manqueAjouts || {})[k] || []);
     return state.weeks[state.week][di];
   }
@@ -621,6 +621,8 @@
     Object.keys(state.manqueAjouts).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.manqueAjouts[k]; });
     state.jourVides = state.jourVides || {};
     Object.keys(state.jourVides).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.jourVides[k]; });
+    state.videOn = state.videOn || {};
+    Object.keys(state.videOn).forEach(function (k) { if (k.indexOf(weekKey() + '|') !== 0) delete state.videOn[k]; });
     tabsEl.innerHTML = WEEKS.map(function (w) {
       return '<button class="tab' + (state.week === w[0] ? ' sel' : '') + '" data-week="' + w[0] + '">' + w[1] + '</button>';
     }).join('');
@@ -642,7 +644,7 @@
     gridEl.innerHTML = NAMES.map(function (name, di) {
       var kd = weekKey() + '|' + di;
       var manque = !!state.manques[kd];
-      var vide = !!state.jourVides[kd];
+      var vide = !!(state.videOn && state.videOn[kd]);
       var dayList = (manque || vide) ? jourComplet(di) : days[di];
       var items = layout(dayList);
       var inner = items.map(function (it) {
@@ -881,8 +883,14 @@
       var kvd = weekKey() + '|' + Number(vd.getAttribute('data-vide'));
       state.jourVides = state.jourVides || {};
       state.manques = state.manques || {};
-      if (state.jourVides[kvd]) { delete state.jourVides[kvd]; }
-      else { state.jourVides[kvd] = []; delete state.manques[kvd]; }
+      state.videOn = state.videOn || {};
+      // Désactiver le jour vide ne supprime pas ce qui a été saisi : le contenu reste jusqu'au lundi suivant
+      if (state.videOn[kvd]) { delete state.videOn[kvd]; }
+      else {
+        state.videOn[kvd] = true;
+        if (!state.jourVides[kvd]) state.jourVides[kvd] = [];
+        delete state.manques[kvd];
+      }
       save();
       render();
       return;
@@ -893,7 +901,7 @@
       state.manques = state.manques || {};
       state.jourVides = state.jourVides || {};
       if (state.manques[kmq]) { delete state.manques[kmq]; }
-      else { state.manques[kmq] = true; delete state.jourVides[kmq]; }
+      else { state.manques[kmq] = true; if (state.videOn) delete state.videOn[kmq]; }
       save();
       render();
       return;
