@@ -55,9 +55,12 @@
   .ck { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 32px; height: 32px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: 9px; border: 2px solid #640d14; background: #fdf8ee; color: #640d14; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
   .ck.on { background: #640d14; color: #f3e6bd; }
   .p { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .wrapi.lift { position: relative; z-index: 3; }
-  .wrapi.drop-before .p { box-shadow: 0 -5px 0 0 #d8973c; }
-  .wrapi.drop-after .p { box-shadow: 0 5px 0 0 #d8973c; }
+  .wrapi { transition: transform .12s ease; -webkit-touch-callout: none; }
+  .wrapi.presse { transform: scale(.97); transition: transform .3s ease; }
+  .wrapi.glisse-autre { transition: transform .2s cubic-bezier(.22,.61,.36,1); }
+  .wrapi.lift { position: relative; z-index: 5; transition: none; will-change: transform; }
+  .wrapi.lift .p { box-shadow: 0 10px 24px rgba(40, 6, 9, .35); }
+  .sans-anim .day { animation: none; }
 
   .overlay { position: fixed; inset: 0; background: rgba(40, 6, 9, .6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
   .overlay.open { display: flex; }
@@ -943,63 +946,112 @@
     render();
   });
 
-  // Réordonner : appui long sur un créneau, puis glisser devant ou derrière un autre créneau du même jour.
-  // Les créneaux fixes (appel, dodo) ne bougent jamais.
-  var pressTimer = null, pressStart = null, drag = null, suppressClick = false;
+  // Réordonner : appui court-long sur un créneau (0,3 s), puis glisser. Les autres créneaux du jour
+  // s'écartent en direct pour montrer où il va se poser. Les créneaux fixes (appel, dodo) ne bougent jamais.
+  var pressTimer = null, pressStart = null, drag = null, suppressClick = false, scrollRaf = null;
+  var DELAI = 300, TOLERANCE = 10, BORD = 70;
+
   gridEl.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
     var btn = e.target.closest('[data-id]');
     if (!btn || btn.disabled || btn.getAttribute('data-fixed') || e.target.closest('[data-check]')) return;
     pressStart = { x: e.clientX, y: e.clientY, id: btn.getAttribute('data-id'), di: Number(btn.getAttribute('data-day')), el: btn.parentNode };
+    pressStart.el.classList.add('presse');
     clearTimeout(pressTimer);
-    pressTimer = setTimeout(startDrag, 400);
+    pressTimer = setTimeout(startDrag, DELAI);
   });
+  // Pas de menu « copier / partager » sur l'appui long
+  gridEl.addEventListener('contextmenu', function (e) { if (pressStart || drag) e.preventDefault(); });
+
+  function annulerAppui() {
+    clearTimeout(pressTimer);
+    if (pressStart) pressStart.el.classList.remove('presse');
+    pressStart = null;
+  }
+
   function startDrag() {
     if (!pressStart) return;
-    drag = { id: pressStart.id, di: pressStart.di, y0: pressStart.y, el: pressStart.el, target: null, pos: null };
+    var ps = pressStart;
     pressStart = null;
-    drag.el.classList.add('lift');
-    drag.el.style.opacity = '.75';
-    drag.el.style.pointerEvents = 'none';
-    if (navigator.vibrate) navigator.vibrate(15);
-  }
-  function clearHint() {
-    Array.prototype.forEach.call(gridEl.querySelectorAll('.drop-before,.drop-after'), function (n) {
-      n.classList.remove('drop-before', 'drop-after');
+    ps.el.classList.remove('presse');
+    var col = ps.el.parentNode;
+    var freres = Array.prototype.filter.call(col.children, function (n) { return n.classList && n.classList.contains('wrapi'); });
+    var ids = listeDe(ps.di).map(function (x) { return x.id; });
+    var sy = window.scrollY;
+    var infos = freres.map(function (n) {
+      var r = n.getBoundingClientRect();
+      var b = n.querySelector('[data-id]');
+      return { el: n, id: b ? b.getAttribute('data-id') : null, top: r.top + sy, h: r.height, valide: !!(b && ids.indexOf(b.getAttribute('data-id')) >= 0) };
     });
+    var from = freres.indexOf(ps.el);
+    var me = infos[from];
+    var pas = (from < infos.length - 1) ? infos[from + 1].top - me.top : me.h + 8;
+    drag = { id: ps.id, di: ps.di, el: ps.el, y0: ps.y, sy0: sy, lastY: ps.y, infos: infos, from: from, pas: pas, target: null, pos: null };
+    infos.forEach(function (it, i) { if (i !== from) it.el.classList.add('glisse-autre'); });
+    ps.el.classList.add('lift');
+    if (navigator.vibrate) navigator.vibrate(15);
+    boucleScroll();
   }
+
+  // Place les autres créneaux selon la position du doigt, et retient la cible du dépôt
+  function suivre() {
+    var d = drag;
+    var dy = (d.lastY - d.y0) + (window.scrollY - d.sy0);
+    d.el.style.transform = 'translateY(' + dy + 'px) scale(1.03)';
+    var me = d.infos[d.from];
+    var centre = me.top + me.h / 2 + dy;
+    var dernierBas = -1, premierHaut = -1;
+    d.infos.forEach(function (it, i) {
+      if (i === d.from) return;
+      var mid = it.top + it.h / 2;
+      var t = 0;
+      if (i > d.from && centre > mid) { t = -d.pas; dernierBas = i; }
+      if (i < d.from && centre < mid) { t = d.pas; if (premierHaut < 0) premierHaut = i; }
+      it.el.style.transform = t ? 'translateY(' + t + 'px)' : '';
+    });
+    d.target = null; d.pos = null;
+    if (dernierBas >= 0) {
+      for (var i = dernierBas; i > d.from; i--) if (d.infos[i].valide) { d.target = d.infos[i].id; d.pos = 'after'; break; }
+    } else if (premierHaut >= 0) {
+      for (var j = premierHaut; j < d.from; j++) if (d.infos[j].valide) { d.target = d.infos[j].id; d.pos = 'before'; break; }
+    }
+  }
+
+  // Défilement automatique quand le doigt approche du haut ou du bas de l'écran
+  function boucleScroll() {
+    if (!drag) { scrollRaf = null; return; }
+    var y = drag.lastY, v = 0;
+    if (y < BORD) v = -Math.ceil((BORD - y) / 6);
+    else if (y > window.innerHeight - BORD) v = Math.ceil((y - (window.innerHeight - BORD)) / 6);
+    if (v) { window.scrollBy(0, v); suivre(); }
+    scrollRaf = requestAnimationFrame(boucleScroll);
+  }
+
   // Empêche le défilement de la page pendant qu'on déplace un créneau sur téléphone.
   document.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
   document.addEventListener('pointermove', function (e) {
     if (pressStart && !drag) {
-      if (Math.abs(e.clientX - pressStart.x) > 8 || Math.abs(e.clientY - pressStart.y) > 8) { clearTimeout(pressTimer); pressStart = null; }
+      if (Math.abs(e.clientX - pressStart.x) > TOLERANCE || Math.abs(e.clientY - pressStart.y) > TOLERANCE) annulerAppui();
       return;
     }
     if (!drag) return;
-    drag.el.style.transform = 'translateY(' + (e.clientY - drag.y0) + 'px)';
-    var under = document.elementFromPoint(e.clientX, e.clientY);
-    var hit = under && under.closest ? under.closest('[data-id]') : null;
-    clearHint();
-    drag.target = null;
-    if (hit && hit.getAttribute('data-day') === String(drag.di) && hit.getAttribute('data-id') !== drag.id) {
-      var r = hit.getBoundingClientRect();
-      var before = e.clientY < r.top + r.height / 2;
-      hit.parentNode.classList.add(before ? 'drop-before' : 'drop-after');
-      drag.target = hit.getAttribute('data-id');
-      drag.pos = before ? 'before' : 'after';
-    }
+    drag.lastY = e.clientY;
+    suivre();
   });
-  // Les créneaux entre la place de départ et la cible sont réordonnés. Leurs horaires s'enchaînent
-  // à partir du premier de ce bloc, en gardant chaque durée. Les créneaux fixes gardent leur heure.
+
+  // Réordonne selon l'ordre affiché (par heure). Les créneaux entre la place de départ et la cible
+  // s'enchaînent à partir du premier de ce bloc, en gardant chaque durée. Les fixes gardent leur heure.
   function moveItem(d) {
     var list = listeDe(d.di);
-    var from = list.findIndex(function (x) { return x.id === d.id; });
-    var ti = list.findIndex(function (x) { return x.id === d.target; });
-    if (from < 0 || ti < 0 || list[from].fixed) return;
+    var tri = list.slice().sort(function (x, y) { return (x.s - y.s) || (Number(y.ins) - Number(x.ins)); });
+    var from = tri.findIndex(function (x) { return x.id === d.id; });
+    var ti = tri.findIndex(function (x) { return x.id === d.target; });
+    if (from < 0 || ti < 0 || tri[from].fixed) return;
     var lo = Math.min(from, ti), hi = Math.max(from, ti);
-    var block = list.slice(lo, hi + 1);
-    var dragged = list[from];
+    var block = tri.slice(lo, hi + 1);
+    var dragged = tri[from];
     var rest = block.filter(function (x) { return x !== dragged; });
-    var at = rest.indexOf(list[ti]);
+    var at = rest.indexOf(tri[ti]);
     rest.splice(d.pos === 'before' ? at : at + 1, 0, dragged);
     var cur = Math.min.apply(null, block.filter(function (x) { return !x.fixed; }).map(function (x) { return x.s; }));
     rest.forEach(function (x) {
@@ -1007,24 +1059,26 @@
       x.s = cur;
       cur += x.d;
     });
-    Array.prototype.splice.apply(list, [lo, block.length].concat(rest));
+    Array.prototype.splice.apply(tri, [lo, block.length].concat(rest));
+    list.length = 0;
+    tri.forEach(function (x) { list.push(x); });
     save();
   }
+
   function endDrag() {
-    clearTimeout(pressTimer);
-    pressStart = null;
+    annulerAppui();
     if (!drag) return;
     var d = drag;
     drag = null;
-    clearHint();
-    d.el.classList.remove('lift');
-    d.el.style.opacity = '';
-    d.el.style.transform = '';
-    d.el.style.pointerEvents = '';
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    scrollRaf = null;
     if (d.target) moveItem(d);
     suppressClick = true;
     setTimeout(function () { suppressClick = false; }, 400);
+    // Pas d'animation d'apparition après un dépôt : la liste reste en place
+    gridEl.classList.add('sans-anim');
     render();
+    setTimeout(function () { gridEl.classList.remove('sans-anim'); }, 600);
   }
   document.addEventListener('pointerup', endDrag);
   document.addEventListener('pointercancel', endDrag);
