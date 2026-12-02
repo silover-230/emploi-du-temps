@@ -38,8 +38,7 @@
   .p .l { font-weight: 700; }
   .p .d { font-size: 12px; opacity: .9; }
   .p.ins { outline: 2px solid #640d14; outline-offset: 1px; }
-  .k-t { background: #fff; font-style: italic; border: 2px dashed #d8973c; cursor: default; }
-  .k-t:hover { outline: none; filter: none; }
+  .k-t { background: #fff; font-style: italic; border: 2px dashed #d8973c; }
   .k-c { background: #ad2831; color: #fff; }
   .k-f { background: #fdf8ee; }
   .k-a { background: #fdf8ee; border: 2px solid #d8973c; }
@@ -654,7 +653,7 @@
         var time = it.k === 'o' ? fmt(it.ds) : it.k === 'd' ? fmt(it.ds) + ' – ' + fmt(it.de % 1440) : fmt(it.ds) + ' – ' + fmt(it.de);
         var done = isDone(it.id);
         return '<div class="wrapi">' +
-          '<button class="p k-' + it.k + (it.ins ? ' ins' : '') + (done ? ' done' : '') + '" data-id="' + it.id + '" data-day="' + di + '"' + (it.fixed ? ' data-fixed="1"' : '') + ((it.k === 't' || (manque && String(it.id).indexOf('manque-') === 0)) ? ' disabled' : '') + '>' +
+          '<button class="p k-' + it.k + (it.ins ? ' ins' : '') + (done ? ' done' : '') + '" data-id="' + it.id + '" data-day="' + di + '"' + (it.fixed ? ' data-fixed="1"' : '') + ((manque && String(it.id).indexOf('manque-') === 0) ? ' disabled' : '') + '>' +
           '<span class="h">' + esc(time) + '</span>' +
           '<span class="l">' + esc(it.l) + '</span>' +
           (it.det ? '<span class="d">' + esc(it.det) + '</span>' : '') +
